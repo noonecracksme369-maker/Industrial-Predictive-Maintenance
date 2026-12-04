@@ -28,7 +28,31 @@
 const $=id=>document.getElementById(id);
 const sliders=[['air','airOut',' K'],['process','processOut',' K'],['rpm','rpmOut',' rpm'],['torque','torqueOut',' Nm'],['wear','wearOut',' min']];
 sliders.forEach(([id,out,unit])=>$(id).addEventListener('input',()=>$(out).textContent=Number($(id).value).toFixed(id==='rpm'||id==='wear'?0:1)+unit));
-$('sensorForm').addEventListener('submit',async e=>{e.preventDefault();$('error').textContent='';$('predictBtn').disabled=true;$('predictBtn').textContent='Analyzing sensors…';try{const body={machine_id:$('machine').value||'PUMP-01',machine_type:$('type').value,air_temperature_k:+$('air').value,process_temperature_k:+$('process').value,rotational_speed_rpm:+$('rpm').value,torque_nm:+$('torque').value,tool_wear_min:+$('wear').value};const r=await fetch('/api/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await r.json();if(!r.ok)throw new Error(data.detail||'Prediction request failed');const p=data.failure_probability_percent;const risk=data.risk_level.toLowerCase();$('prob').textContent=p.toFixed(1)+'%';$('risk').textContent=data.risk_level+' RISK';$('risk').className='risk '+risk;$('machineLabel').textContent=data.machine_id;$('modelTag').textContent=data.model;$('recommend').textContent=data.recommended_action;$('ring').style.background=`conic-gradient(${risk==='high'?'var(--red)':risk==='medium'?'var(--orange)':'var(--accent)'} ${p*3.6}deg,#263850 0deg)`;$('sensorList').innerHTML=Object.entries(data.sensor_status).map(([key,val])=>`<div class="sensor"><span>${key.replaceAll('_',' ').replace(/\w/g,c=>c.toUpperCase())}</span><b class="${val==='WARNING'?'warn':''}">${val}</b></div>`).join('');$('sourceNote').textContent='Training source: '+data.data_source+'. These benchmark metrics are not a guarantee of field performance.';}catch(err){$('error').textContent=err.message;}finally{$('predictBtn').disabled=false;$('predictBtn').textContent='Analyze machine risk →';}});
+$('sensorForm').addEventListener('submit',async e=>{e.preventDefault();$('error').textContent='';$('predictBtn').disabled=true;$('predictBtn').textContent='Analyzing sensors…';try{const body={machine_id:$('machine').value||'PUMP-01',machine_type:$('type').value,air_temperature_k:+$('air').value,process_temperature_k:+$('process').value,rotational_speed_rpm:+$('rpm').value,torque_nm:+$('torque').value,tool_wear_min:+$('wear').value};const r = await fetch('/api/predict', {
+    method: 'POST',
+    headers: {
+        'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(body)
+});
+
+const raw = await r.text();
+
+let data;
+
+try {
+    data = JSON.parse(raw);
+} catch (error) {
+    throw new Error(
+        `API returned non-JSON response (HTTP ${r.status}): ${raw.slice(0, 300)}`
+    );
+}
+
+if (!r.ok) {
+    throw new Error(
+        data.detail || data.error || `API request failed: ${r.status}`
+    );
+}const p=data.failure_probability_percent;const risk=data.risk_level.toLowerCase();$('prob').textContent=p.toFixed(1)+'%';$('risk').textContent=data.risk_level+' RISK';$('risk').className='risk '+risk;$('machineLabel').textContent=data.machine_id;$('modelTag').textContent=data.model;$('recommend').textContent=data.recommended_action;$('ring').style.background=`conic-gradient(${risk==='high'?'var(--red)':risk==='medium'?'var(--orange)':'var(--accent)'} ${p*3.6}deg,#263850 0deg)`;$('sensorList').innerHTML=Object.entries(data.sensor_status).map(([key,val])=>`<div class="sensor"><span>${key.replaceAll('_',' ').replace(/\w/g,c=>c.toUpperCase())}</span><b class="${val==='WARNING'?'warn':''}">${val}</b></div>`).join('');$('sourceNote').textContent='Training source: '+data.data_source+'. These benchmark metrics are not a guarantee of field performance.';}catch(err){$('error').textContent=err.message;}finally{$('predictBtn').disabled=false;$('predictBtn').textContent='Analyze machine risk →';}});
 async function loadMetrics(){try{const r=await fetch('/api/metrics');const m=await r.json();$('metrics').innerHTML=[['Accuracy',m.accuracy],['Precision',m.precision],['Recall',m.recall],['F1-score',m.f1_score]].map(([k,v])=>`<div class="metric"><span>${k}</span><strong>${(v*100).toFixed(1)}%</strong></div>`).join('');$('sourceNote').textContent=`${m.test_rows.toLocaleString()} held-out records · ${m.data_source}`;}catch(e){$('sourceNote').textContent='Metrics unavailable; check API deployment.';}}
 loadMetrics();
 </script></body></html>
