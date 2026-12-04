@@ -3,8 +3,6 @@ from typing import Literal
 import joblib
 import pandas as pd
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).parent
@@ -25,10 +23,6 @@ class SensorInput(BaseModel):
     rotational_speed_rpm: float = Field(default=1500, ge=0, le=10000)
     torque_nm: float = Field(default=40.0, ge=0, le=200)
     tool_wear_min: float = Field(default=100, ge=0, le=1000)
-
-@app.get("/")
-def home():
-    return FileResponse(ROOT / "public" / "index.html")
 
 @app.get("/health")
 def health():
@@ -71,5 +65,6 @@ def predict(payload: SensorInput):
             "model": "Random Forest", "data_source": DATA_SOURCE,
             "disclaimer": "Educational demo trained on generated benchmark labels unless retrained with an AI4I CSV. Not calibrated for real equipment or certified for safety."}
 
-# Serve frontend files after API routes. Vercel detects this FastAPI app.
-app.mount("/assets", StaticFiles(directory=ROOT / "public"), name="assets")
+# Vercel serves files in ./public from its CDN. Do not mount ./public
+# inside the Python Function: Vercel's function bundle may not contain it.
+# public/index.html is served at /; API routes above remain handled by FastAPI.
